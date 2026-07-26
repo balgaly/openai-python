@@ -71,7 +71,13 @@ class APIError(OpenAIError):
         self.body = body
 
         if is_dict(body):
-            self.code = cast(Any, construct_type(type_=Optional[str], value=body.get("code")))
+            # `construct_type(type_=Optional[str], ...)` looks like it enforces the
+            # annotation but it doesn't: the loose deserializer returns the value
+            # unchanged whenever it doesn't already match, so a server that puts a
+            # JSON number in `error.code` leaves `self.code` as an `int` even though
+            # it's typed `Optional[str]`. Coerce explicitly so the two stay in sync.
+            raw_code = body.get("code")
+            self.code = str(raw_code) if raw_code is not None else None
             self.param = cast(Any, construct_type(type_=Optional[str], value=body.get("param")))
             self.type = cast(Any, construct_type(type_=str, value=body.get("type")))
         else:
